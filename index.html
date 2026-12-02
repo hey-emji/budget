@@ -352,6 +352,8 @@ button.done::after{content:"✓";position:absolute;inset:0;display:grid;place-it
         <div id="entries" class="list"></div>
         <div id="entryTotal" class="total-row" hidden><div class="t"><span>Total spent this period</span><span class="small muted"></span></div><strong></strong></div>
       </div>
+      <div class="card" id="movesCard" hidden><div class="row"><h2>Card payments &amp; transfers</h2><span class="small muted" id="movesCount"></span></div>
+        <div class="small muted">Moving your own money. Not counted as spending. Tap one to edit it.</div><div id="moves" class="list"></div></div>
 
       <div class="card">
         <div class="row"><h2>Money In</h2><span class="pill good" id="moneyInPill">Income</span></div>
@@ -544,7 +546,7 @@ const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capa
 const NR=(()=>{ if(!NATIVE) return null; try{ const C=window.Capacitor, reg=(window.capacitorExports&&window.capacitorExports.registerPlugin)||(C&&C.registerPlugin);
   if(reg) return reg("NotifReader"); return (C&&C.Plugins&&C.Plugins.NotifReader)||null; }catch(e){ return (window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.NotifReader)||null; } })();
 // App version (major.minor.patch). Bump patch for small fixes, minor for bigger changes while testing, major only for a published release.
-const APP_VERSION="0.7.0";
+const APP_VERSION="0.7.1";
 const LN=(()=>{ if(!NATIVE) return null; try{ const C=window.Capacitor, reg=(window.capacitorExports&&window.capacitorExports.registerPlugin)||(C&&C.registerPlugin);
   return reg?reg("LocalNotifications"):((C&&C.Plugins&&C.Plugins.LocalNotifications)||null); }catch(e){ return null; } })();
 const GA=(()=>{ if(!NATIVE) return null; try{ const C=window.Capacitor, reg=(window.capacitorExports&&window.capacitorExports.registerPlugin)||(C&&C.registerPlugin);
@@ -876,7 +878,7 @@ function render(){
   tot.querySelector(".small").textContent=fromSet?`${peso2(allSpent-fromSet)} spending · ${peso2(fromSet)} bills & card payments`:"All from your spending budget";
   if(!sorted.length){list.innerHTML='<div class="small muted">Nothing logged yet. Tap + to log a purchase.</div>'}
   const catName=id=>([...CATS(),...INC].find(c=>c.id===id)||{name:id}).name;
-  sorted.forEach(e=>{
+  const mkRowE=e=>{
     const r=document.createElement("div");r.className="item";
     r.innerHTML='<div class="t"><span></span><span class="small muted"></span></div><strong></strong><button class="del" type="button" aria-label="Delete entry"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>';
     r.querySelector(".t span").textContent=e.note||catName(e.cat);
@@ -888,8 +890,12 @@ function render(){
       const ok=await confirmBox(`Delete ${peso2(e.amount)}${e.note?" · "+e.note:""}?`,"This removes it from your budget.");
       if(!ok) return;
       try{await call("delete",{id:e.id});const u=undoPaymentPatch(e.id);if(u)await call("setConfig",{patch:u});toast("Deleted")}catch(err){toast("Couldn't delete. Try again.")}};
-    list.appendChild(r);
-  });
+    return r; };
+  sorted.forEach(e=>list.appendChild(mkRowE(e)));
+  // Card payments and transfers: not spending, but listed so they can be checked, edited or deleted.
+  const moves=allMine.filter(e=>isXfer(e)||(e.cat==="credit"&&e.ref)).sort((a,b)=>(b.date+(b.ts||"")).localeCompare(a.date+(a.ts||"")));
+  const mc=$("movesCard"); mc.hidden=!moves.length; $("movesCount").textContent=moves.length?moves.length+(moves.length===1?" item":" items"):"";
+  const ml=$("moves"); ml.textContent=""; moves.forEach(e=>{ const r=mkRowE(e); if(isXfer(e)) r.querySelector(".t .small").textContent=acctName(e.acct)+" → "+acctName(e.ref)+" · "+dName(new Date(e.date+"T00:00")); ml.appendChild(r); });
 
   renderPaydays(); renderDebts(); renderSettings();
 }

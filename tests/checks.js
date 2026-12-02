@@ -143,3 +143,12 @@ await test("unclear notifications go to the AI check; 'no' drops it, 'yes' keeps
   const c=parseMessage("GCash. You have paid P250.00 to MERALCO. Ref. No. 9012345678"); eq((await screenReading(c,"x")).by,"rules"); });
 await test("Settings shows the AI check card (web explains it's in the app)", async()=>{ openPrefs(); await wait(50); ok($("aiBody").textContent.includes("Android app"),$("aiBody").textContent); closePrefs(); await wait(30); });
 await test("AI answers are read as yes/no", async()=>{ eq(aiYesNo("YES"),true); eq(aiYesNo("No."),false); eq(aiYesNo("maybe"),null); ok(aiPrompt("hi").includes("loan or credit offers"),"prompt"); });
+
+// ---- Card payments & transfers are listed and editable (0.7.1)
+await test("Today lists card payments and transfers (not as spending) and they open for editing", async()=>{ tab("today"); await wait(30);
+  await call("add",{expense:{id:"tpay1",date:"2026-11-14",cat:"credit",ref:"maya",amount:1234,note:"Maya payment",acct:"maribank"}});
+  await call("add",{expense:{id:"txf1",date:"2026-11-14",cat:"transfer",ref:"cash",amount:500,note:"",acct:"maribank"}}); render(); await wait(30);
+  ok(!$("movesCard").hidden,"card shown"); const t=$("moves").textContent; ok(t.includes("Card payment →")&&t.includes("₱1,234.00"),t); ok(t.includes("→ Cash"),"transfer: "+t);
+  ok(!$("entries").textContent.includes("1,234.00"),"not in spending list");
+  $("moves").querySelector(".t.tap").click(); await wait(40); ok(!$("backdrop").hidden,"edit opens"); closeSheet(); await wait(30);
+  await call("delete",{id:"tpay1"}); await call("delete",{id:"txf1"}); });
